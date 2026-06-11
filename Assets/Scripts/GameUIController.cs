@@ -9,9 +9,9 @@ public sealed class GameUIController : MonoBehaviour
 {
     [SerializeField] Font uiFont;
 
-    Text _timerText;
+    Text _altitudeText;
     Text _endTitleText;
-    Text _endTimeText;
+    Text _endAltitudeText;
     Text _rankHeaderText;
     Text _rankListText;
     GameObject _endPanel;
@@ -21,8 +21,8 @@ public sealed class GameUIController : MonoBehaviour
     {
         EnsureEventSystem();
         BuildHud();
-        GameManager.GameCleared += OnGameCleared;
-        GameManager.GameFailed += OnGameFailed;
+        GameManager.GameCleared += OnGameEnded;
+        GameManager.GameFailed += OnGameEnded;
     }
 
     static void EnsureEventSystem()
@@ -37,26 +37,24 @@ public sealed class GameUIController : MonoBehaviour
 
     void OnDestroy()
     {
-        GameManager.GameCleared -= OnGameCleared;
-        GameManager.GameFailed -= OnGameFailed;
+        GameManager.GameCleared -= OnGameEnded;
+        GameManager.GameFailed -= OnGameEnded;
     }
 
     void Update()
     {
-        if (_timerText == null || GameManager.IsGameOver)
+        if (_altitudeText == null || GameManager.IsGameOver)
             return;
 
-        _timerText.text = $"Time {GameManager.ElapsedTime:F2}s";
+        _altitudeText.text = $"Altitude {GameManager.CurrentAltitude:F1}m";
     }
 
-    void OnGameCleared(float clearTime) => ShowEndPanel("Game Clear!", clearTime, showRank: true);
+    void OnGameEnded(float maxAltitude) => ShowEndPanel("Game Over", maxAltitude);
 
-    void OnGameFailed(float elapsed) => ShowEndPanel("Failed", elapsed, showRank: false);
-
-    void ShowEndPanel(string title, float elapsed, bool showRank)
+    void ShowEndPanel(string title, float maxAltitude)
     {
-        if (_timerText != null)
-            _timerText.gameObject.SetActive(false);
+        if (_altitudeText != null)
+            _altitudeText.gameObject.SetActive(false);
 
         if (_endPanel != null)
             _endPanel.SetActive(true);
@@ -64,13 +62,13 @@ public sealed class GameUIController : MonoBehaviour
         if (_endTitleText != null)
             _endTitleText.text = title;
 
-        if (_endTimeText != null)
-            _endTimeText.text = $"Your Time  {elapsed:F2}s";
+        if (_endAltitudeText != null)
+            _endAltitudeText.text = $"Best Altitude  {Mathf.Max(0f, maxAltitude):F1}m";
 
         if (_rankSection != null)
-            _rankSection.SetActive(showRank);
+            _rankSection.SetActive(true);
 
-        if (showRank && _rankListText != null)
+        if (_rankListText != null)
             _rankListText.text = BuildRankListText();
     }
 
@@ -88,9 +86,9 @@ public sealed class GameUIController : MonoBehaviour
         scaler.matchWidthOrHeight = 0.5f;
         canvasGo.AddComponent<GraphicRaycaster>();
 
-        _timerText = CreateText(canvasGo.transform, "TimerText", font, 42, TextAnchor.UpperCenter,
+        _altitudeText = CreateText(canvasGo.transform, "AltitudeText", font, 42, TextAnchor.UpperCenter,
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -80f), new Vector2(700f, 72f), "Time 0.00s", Color.white);
+            new Vector2(0f, -80f), new Vector2(700f, 72f), "Altitude 0.0m", Color.white);
 
         _endPanel = new GameObject("EndPanel");
         _endPanel.transform.SetParent(canvasGo.transform, false);
@@ -117,10 +115,10 @@ public sealed class GameUIController : MonoBehaviour
         layout.childForceExpandHeight = false;
 
         _endTitleText = CreateLayoutText(card.transform, "EndTitle", font, 68,
-            "Game Clear!", new Color(0.12f, 0.22f, 0.42f), 100f, FontStyle.Bold);
+            "Game Over", new Color(0.12f, 0.22f, 0.42f), 100f, FontStyle.Bold);
 
-        _endTimeText = CreateLayoutText(card.transform, "EndTime", font, 40,
-            "Your Time  0.00s", new Color(0.25f, 0.35f, 0.5f), 64f);
+        _endAltitudeText = CreateLayoutText(card.transform, "EndAltitude", font, 40,
+            "Best Altitude  0.0m", new Color(0.25f, 0.35f, 0.5f), 64f);
 
         _rankSection = new GameObject("RankSection");
         _rankSection.transform.SetParent(card.transform, false);
@@ -135,7 +133,7 @@ public sealed class GameUIController : MonoBehaviour
         rankSectionLayout.flexibleHeight = 1f;
 
         _rankHeaderText = CreateLayoutText(_rankSection.transform, "RankHeader", font, 34,
-            "— Rank —", new Color(0.35f, 0.45f, 0.58f), 52f, FontStyle.Bold);
+            "— Altitude Rank —", new Color(0.35f, 0.45f, 0.58f), 52f, FontStyle.Bold);
 
         _rankListText = CreateLayoutText(_rankSection.transform, "RankList", font, 36,
             BuildRankListText(), new Color(0.18f, 0.28f, 0.42f), 200f);
@@ -151,11 +149,11 @@ public sealed class GameUIController : MonoBehaviour
     static string BuildRankListText()
     {
         var sb = new StringBuilder();
-        var ranks = GameManager.GetTopTimes(3);
+        var ranks = GameManager.GetTopAltitudes(3);
         for (var i = 0; i < 3; i++)
         {
             if (i < ranks.Count)
-                sb.AppendLine($"#{i + 1}   {ranks[i]:F2}s");
+                sb.AppendLine($"#{i + 1}   {ranks[i]:F1}m");
             else
                 sb.AppendLine($"#{i + 1}   ---");
         }

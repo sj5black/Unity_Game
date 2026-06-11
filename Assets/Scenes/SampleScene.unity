@@ -505,8 +505,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   cloudPrefab: {fileID: 8374619283746101, guid: aa11bb22cc33dd44ee55ff6611aa22bb, type: 3}
-  flagPrefab: {fileID: 8374619283746201, guid: bb22cc33dd44ee55ff6611aa22bbccdd, type: 3}
   levelRoot: {fileID: 900100031}
+  maxCloudWorldSize: {x: 2.4, y: 1.35}
+  minCloudWorldSize: {x: 1.8, y: 1.05}
+  healthPickupChance: 0.75
+  cloudOverlapPadding: 0.2
+  playerScale: 0.72
+  rowStep: 3.8
+  maxHorizontalStep: 3.4
+  chunkHeight: 22
+  initialChunkCount: 2
+  spawnAheadDistance: 40
+  despawnBehindDistance: 32
 --- !u!1 &900100040
 GameObject:
   m_ObjectHideFlags: 0
@@ -682,7 +692,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   groundCheck: {fileID: 900100051}
   moveSpeed: 6
-  jumpForce: 12.5
+  jumpForce: 18.75
+  jumpCooldown: 0.5
   groundCheckRadius: 0.14
 --- !u!1 &900100050
 GameObject:

@@ -2,8 +2,18 @@ using UnityEngine;
 
 public sealed class GameSession : MonoBehaviour
 {
+    Transform _player;
+
+    void Awake()
+    {
+        _player = Object.FindFirstObjectByType<PlayerController2D>()?.transform;
+    }
+
     void Update()
     {
-        GameManager.AddTime(Time.deltaTime);
+        if (_player != null)
+            GameManager.UpdateAltitude(_player.position.y);
+
+        GameManager.DrainHealth(Time.deltaTime);
     }
 }

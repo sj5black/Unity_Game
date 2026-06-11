@@ -175,7 +175,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   groundCheck: {fileID: 9200000000000008}
   moveSpeed: 6
-  jumpForce: 12.5
+  jumpForce: 18.75
+  jumpCooldown: 0.5
   groundCheckRadius: 0.14
 --- !u!1 &9200000000000007
 GameObject:

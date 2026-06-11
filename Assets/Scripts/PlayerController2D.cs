@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -15,10 +16,12 @@ public sealed class PlayerController2D : MonoBehaviour
 
     [SerializeField] Transform groundCheck;
     [SerializeField] float moveSpeed = 6f;
-    [SerializeField] float jumpForce = 12.5f;
+    [SerializeField] float jumpForce = 18.75f;
+    [SerializeField] float jumpCooldown = 0.5f;
     [SerializeField] float groundCheckRadius = 0.22f;
-    [SerializeField] float failFallY = -11f;
+    [SerializeField] float failBelowCameraMargin = 2.5f;
     [SerializeField] float riseIgnoreVelocity = 0.05f;
+    [SerializeField] float dropThroughDuration = 1f;
 
     Rigidbody2D _rb;
     SpriteRenderer _sr;
@@ -26,12 +29,21 @@ public sealed class PlayerController2D : MonoBehaviour
     Animator _anim;
     bool _wasGrounded;
     bool _ignoringCloudCollisions;
+    bool _jumpRequested;
     float _moveInput;
+    float _lastJumpTime = -999f;
     float _referenceSpriteHeight;
     Vector3 _baseScale;
     Vector2 _baseColliderSize;
     Vector2 _baseColliderOffset;
     Vector3 _baseGroundCheckLocalPos;
+    readonly List<DropThroughIgnore> _dropThroughIgnores = new();
+
+    struct DropThroughIgnore
+    {
+        public Collider2D Collider;
+        public float EndTime;
+    }
 
     void Awake()
     {
@@ -108,18 +120,46 @@ public sealed class PlayerController2D : MonoBehaviour
         else if (_moveInput < -0.01f)
             _sr.flipX = true;
 
-        if (ReadJumpPressed() && IsGrounded())
-        {
-            _rb.linearVelocity = new Vector2(_rb.linearVelocity.x, jumpForce);
-            GameAudioController.Instance?.PlayJump();
-        }
+        CleanupDropThroughIgnores();
 
-        if (transform.position.y < failFallY)
+        if (ReadDropThroughPressed() && IsGrounded())
+            TryDropThrough();
+        else
+            RequestJump();
+
+        if (IsBelowCameraFailLine())
             GameManager.FailGame();
 
         var grounded = IsGrounded();
         UpdateAnimator(_moveInput, grounded);
         GameAudioController.Instance?.UpdateMovementSfx(_moveInput * moveSpeed, grounded);
+    }
+
+    void RequestJump()
+    {
+        if (!ReadJumpPressed())
+            return;
+
+        if (Time.time < _lastJumpTime + jumpCooldown)
+            return;
+
+        _jumpRequested = true;
+    }
+
+    void TryDropThrough()
+    {
+        var standing = GetStandingCloudCollider();
+        if (standing == null)
+            return;
+
+        _dropThroughIgnores.Add(new DropThroughIgnore
+        {
+            Collider = standing,
+            EndTime = Time.time + dropThroughDuration
+        });
+
+        _rb.linearVelocity = new Vector2(_rb.linearVelocity.x, -3.5f);
+        UpdateCloudCollisionIgnores();
     }
 
     void FixedUpdate()
@@ -129,20 +169,52 @@ public sealed class PlayerController2D : MonoBehaviour
 
         _rb.linearVelocity = new Vector2(_moveInput * moveSpeed, _rb.linearVelocity.y);
         UpdateCloudCollisionIgnores();
+
+        if (!_jumpRequested)
+            return;
+
+        _jumpRequested = false;
+        _lastJumpTime = Time.time;
+        _rb.linearVelocity = new Vector2(_rb.linearVelocity.x, jumpForce);
+        GameAudioController.Instance?.PlayJump();
+    }
+
+    void CleanupDropThroughIgnores()
+    {
+        for (var i = _dropThroughIgnores.Count - 1; i >= 0; i--)
+        {
+            if (Time.time >= _dropThroughIgnores[i].EndTime)
+                _dropThroughIgnores.RemoveAt(i);
+        }
+    }
+
+    bool IsDropThroughIgnored(Collider2D cloudCol)
+    {
+        for (var i = 0; i < _dropThroughIgnores.Count; i++)
+        {
+            var entry = _dropThroughIgnores[i];
+            if (entry.Collider == cloudCol && Time.time < entry.EndTime)
+                return true;
+        }
+
+        return false;
     }
 
     void UpdateCloudCollisionIgnores()
     {
-        var ignore = _rb.linearVelocity.y > riseIgnoreVelocity && !IsGrounded();
-        if (ignore == _ignoringCloudCollisions)
-            return;
+        var risingIgnore = _rb.linearVelocity.y > riseIgnoreVelocity && !IsGrounded();
+        var anyDropThrough = _dropThroughIgnores.Count > 0;
 
-        _ignoringCloudCollisions = ignore;
         foreach (var cloudCol in CloudPlatformCollider.AllColliders)
         {
-            if (cloudCol != null)
-                Physics2D.IgnoreCollision(_col, cloudCol, ignore);
+            if (cloudCol == null)
+                continue;
+
+            var ignore = risingIgnore || IsDropThroughIgnored(cloudCol);
+            Physics2D.IgnoreCollision(_col, cloudCol, ignore);
         }
+
+        _ignoringCloudCollisions = risingIgnore || anyDropThrough;
     }
 
     static float ReadHorizontal()
@@ -165,6 +237,33 @@ public sealed class PlayerController2D : MonoBehaviour
         return keyboard != null && keyboard.spaceKey.wasPressedThisFrame;
     }
 
+    static bool ReadDropThroughPressed()
+    {
+        var keyboard = Keyboard.current;
+        if (keyboard == null)
+            return false;
+
+        var downHeld = keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed;
+        return downHeld && keyboard.spaceKey.wasPressedThisFrame;
+    }
+
+    Collider2D GetStandingCloudCollider()
+    {
+        if (groundCheck == null)
+            return null;
+
+        var hits = Physics2D.OverlapCircleAll(groundCheck.position, groundCheckRadius);
+        foreach (var hit in hits)
+        {
+            if (hit == null || hit == _col)
+                continue;
+            if (hit.CompareTag("Cloud"))
+                return hit;
+        }
+
+        return null;
+    }
+
     void UpdateAnimator(float horizontal, bool grounded)
     {
         if (_anim == null || !_anim.isActiveAndEnabled)
@@ -179,7 +278,33 @@ public sealed class PlayerController2D : MonoBehaviour
         _wasGrounded = grounded;
         _anim.SetBool(IsGroundedHash, grounded);
         _anim.SetFloat(SpeedHash, Mathf.Abs(horizontal));
-        _anim.SetFloat(VerticalVelocityHash, _rb.linearVelocity.y);
+
+        var animVerticalVelocity = _rb.linearVelocity.y;
+        if (IsActivelyDroppingThrough())
+            animVerticalVelocity = -4f;
+
+        _anim.SetFloat(VerticalVelocityHash, animVerticalVelocity);
+    }
+
+    bool IsActivelyDroppingThrough()
+    {
+        for (var i = 0; i < _dropThroughIgnores.Count; i++)
+        {
+            if (Time.time < _dropThroughIgnores[i].EndTime)
+                return true;
+        }
+
+        return false;
+    }
+
+    bool IsBelowCameraFailLine()
+    {
+        var cam = Camera.main;
+        if (cam == null)
+            return transform.position.y < -11f;
+
+        var failY = cam.transform.position.y - cam.orthographicSize - failBelowCameraMargin;
+        return transform.position.y < failY;
     }
 
     bool IsGrounded()
@@ -192,7 +317,9 @@ public sealed class PlayerController2D : MonoBehaviour
         {
             if (hit == null || hit == _col)
                 continue;
-            if (hit.CompareTag("Cloud") && _rb.linearVelocity.y <= 0.15f)
+            if (IsDropThroughIgnored(hit))
+                continue;
+            if (hit.CompareTag("Cloud") && _rb.linearVelocity.y <= 0.02f)
                 return true;
         }
 
