@@ -8,6 +8,7 @@ public sealed class VerticalGradientBackground : MonoBehaviour
     [SerializeField] Color skyColor = SkyColor;
     [SerializeField] Color highAltitudeSkyColor = new Color32(18, 28, 58, 255);
     [SerializeField] float darkeningAltitudeRange = 140f;
+    [SerializeField] float nightSkyAltitudeThreshold = 300f;
     [SerializeField] float starAltitudeThreshold = 35f;
     [SerializeField] int starCount = 56;
     [SerializeField] Color starColor = new Color32(255, 232, 120, 255);
@@ -48,8 +49,16 @@ public sealed class VerticalGradientBackground : MonoBehaviour
 
     void OnAltitudeChanged(float altitude)
     {
-        var t = Mathf.Clamp01(Mathf.Max(0f, altitude) / darkeningAltitudeRange);
-        var currentSky = Color.Lerp(skyColor, highAltitudeSkyColor, t);
+        Color currentSky;
+        if (altitude >= nightSkyAltitudeThreshold)
+        {
+            currentSky = Color.black;
+        }
+        else
+        {
+            var t = Mathf.Clamp01(Mathf.Max(0f, altitude) / darkeningAltitudeRange);
+            currentSky = Color.Lerp(skyColor, highAltitudeSkyColor, t);
+        }
 
         if (_camera != null)
             _camera.backgroundColor = currentSky;

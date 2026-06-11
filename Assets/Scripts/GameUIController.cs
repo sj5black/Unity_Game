@@ -46,7 +46,7 @@ public sealed class GameUIController : MonoBehaviour
         if (_altitudeText == null || GameManager.IsGameOver)
             return;
 
-        _altitudeText.text = $"Altitude {GameManager.CurrentAltitude:F1}m";
+        _altitudeText.text = $"{GameManager.CurrentAltitude:F1}m";
     }
 
     void OnGameEnded(float maxAltitude) => ShowEndPanel("Game Over", maxAltitude);
@@ -88,7 +88,7 @@ public sealed class GameUIController : MonoBehaviour
 
         _altitudeText = CreateText(canvasGo.transform, "AltitudeText", font, 42, TextAnchor.UpperCenter,
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -80f), new Vector2(700f, 72f), "Altitude 0.0m", Color.white);
+            new Vector2(0f, -80f), new Vector2(700f, 72f), "0.0m", Color.white);
 
         _endPanel = new GameObject("EndPanel");
         _endPanel.transform.SetParent(canvasGo.transform, false);

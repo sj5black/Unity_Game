@@ -1,21 +1,28 @@
 using UnityEngine;
 using UnityEngine.UI;
 
+[DefaultExecutionOrder(200)]
 [DisallowMultipleComponent]
 public sealed class PlayerHealthBar : MonoBehaviour
 {
-    [SerializeField] float gapAboveHead = 0.06f;
+    [SerializeField] float gapAboveHead = 0.08f;
     [SerializeField] Vector2 barPixelSize = new(88f, 12f);
     [SerializeField] float worldScale = 0.012f;
 
-    static readonly Color FillColor = new(0.28f, 0.9f, 0.42f, 1f);
-    static readonly Color EmptyColor = new(0.18f, 0.2f, 0.24f, 0.95f);
+    static readonly Color FillColor = new Color32(24, 220, 52, 255);
+    static readonly Color EmptyColor = new Color32(24, 28, 34, 245);
+    static readonly Color BorderColor = new Color32(255, 255, 255, 200);
 
+    static Sprite _whiteSprite;
+
+    RectTransform _canvasRect;
     RectTransform _fillRect;
     Transform _barRoot;
+    PlayerController2D _player;
 
     void Awake()
     {
+        _player = GetComponent<PlayerController2D>();
         BuildBar();
         GameManager.HealthChanged += OnHealthChanged;
         OnHealthChanged(GameManager.CurrentHealth, GameManager.MaxHealth);
@@ -31,19 +38,26 @@ public sealed class PlayerHealthBar : MonoBehaviour
         if (_barRoot == null)
             return;
 
-        var topY = GetHeadTopY();
-        _barRoot.position = new Vector3(transform.position.x, topY + gapAboveHead, transform.position.z);
+        var anchor = _player != null ? _player.HeadAnchor : null;
+        if (anchor != null)
+        {
+            _barRoot.position = anchor.position + Vector3.up * gapAboveHead;
+            return;
+        }
+
+        var headTopY = GetFallbackHeadTopY();
+        _barRoot.position = new Vector3(transform.position.x, headTopY + gapAboveHead, transform.position.z);
     }
 
-    float GetHeadTopY()
+    float GetFallbackHeadTopY()
     {
+        var sr = GetComponent<SpriteRenderer>();
+        if (sr != null && sr.sprite != null)
+            return transform.position.y + sr.sprite.bounds.max.y * Mathf.Abs(transform.lossyScale.y);
+
         var col = GetComponent<BoxCollider2D>();
         if (col != null)
             return col.bounds.max.y;
-
-        var sr = GetComponent<SpriteRenderer>();
-        if (sr != null)
-            return sr.bounds.max.y;
 
         return transform.position.y + 0.5f;
     }
@@ -59,8 +73,9 @@ public sealed class PlayerHealthBar : MonoBehaviour
 
     void BuildBar()
     {
+        var whiteSprite = GetWhiteSprite();
+
         _barRoot = new GameObject("HealthBarRoot").transform;
-        _barRoot.SetParent(transform, false);
 
         var canvasGo = new GameObject("HealthBarCanvas");
         canvasGo.transform.SetParent(_barRoot, false);
@@ -70,23 +85,29 @@ public sealed class PlayerHealthBar : MonoBehaviour
         canvas.worldCamera = Camera.main;
         canvas.sortingOrder = 200;
 
-        var canvasRect = canvasGo.GetComponent<RectTransform>();
-        canvasRect.sizeDelta = barPixelSize;
-        canvasRect.localScale = Vector3.one * worldScale;
-
-        var bgGo = new GameObject("Background");
-        bgGo.transform.SetParent(canvasGo.transform, false);
-        var bgRect = bgGo.AddComponent<RectTransform>();
-        Stretch(bgRect);
-        var bg = bgGo.AddComponent<Image>();
-        bg.color = EmptyColor;
+        _canvasRect = canvasGo.GetComponent<RectTransform>();
+        _canvasRect.sizeDelta = barPixelSize;
+        _canvasRect.localScale = Vector3.one * worldScale;
+        _canvasRect.anchorMin = new Vector2(0.5f, 0f);
+        _canvasRect.anchorMax = new Vector2(0.5f, 0f);
+        _canvasRect.pivot = new Vector2(0.5f, 0f);
+        _canvasRect.anchoredPosition = Vector2.zero;
 
         var borderGo = new GameObject("Border");
         borderGo.transform.SetParent(canvasGo.transform, false);
         var borderRect = borderGo.AddComponent<RectTransform>();
-        Stretch(borderRect, -1f);
+        Stretch(borderRect);
         var border = borderGo.AddComponent<Image>();
-        border.color = new Color(1f, 1f, 1f, 0.45f);
+        border.sprite = whiteSprite;
+        border.color = BorderColor;
+
+        var bgGo = new GameObject("Background");
+        bgGo.transform.SetParent(canvasGo.transform, false);
+        var bgRect = bgGo.AddComponent<RectTransform>();
+        Stretch(bgRect, 1f);
+        var bg = bgGo.AddComponent<Image>();
+        bg.sprite = whiteSprite;
+        bg.color = EmptyColor;
 
         var fillGo = new GameObject("Fill");
         fillGo.transform.SetParent(bgGo.transform, false);
@@ -97,7 +118,20 @@ public sealed class PlayerHealthBar : MonoBehaviour
         _fillRect.offsetMax = new Vector2(-1f, -1f);
 
         var fill = fillGo.AddComponent<Image>();
+        fill.sprite = whiteSprite;
         fill.color = FillColor;
+    }
+
+    static Sprite GetWhiteSprite()
+    {
+        if (_whiteSprite != null)
+            return _whiteSprite;
+
+        var tex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+        tex.SetPixel(0, 0, Color.white);
+        tex.Apply();
+        _whiteSprite = Sprite.Create(tex, new Rect(0f, 0f, 1f, 1f), new Vector2(0.5f, 0.5f), 1f);
+        return _whiteSprite;
     }
 
     static void Stretch(RectTransform rect, float inset = 0f)

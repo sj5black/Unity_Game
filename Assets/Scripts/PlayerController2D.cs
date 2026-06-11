@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+[DefaultExecutionOrder(50)]
 [DisallowMultipleComponent]
 [RequireComponent(typeof(Rigidbody2D))]
 [RequireComponent(typeof(SpriteRenderer))]
@@ -28,7 +29,6 @@ public sealed class PlayerController2D : MonoBehaviour
     BoxCollider2D _col;
     Animator _anim;
     bool _wasGrounded;
-    bool _ignoringCloudCollisions;
     bool _jumpRequested;
     float _moveInput;
     float _lastJumpTime = -999f;
@@ -37,6 +37,8 @@ public sealed class PlayerController2D : MonoBehaviour
     Vector2 _baseColliderSize;
     Vector2 _baseColliderOffset;
     Vector3 _baseGroundCheckLocalPos;
+    float _referenceHeadTopLocalY;
+    Transform _headAnchor;
     readonly List<DropThroughIgnore> _dropThroughIgnores = new();
 
     struct DropThroughIgnore
@@ -61,15 +63,41 @@ public sealed class PlayerController2D : MonoBehaviour
         FitColliderToSprite();
         _baseColliderSize = _col.size;
         _baseColliderOffset = _col.offset;
+        CacheReferenceHeadTopLocalY();
+        EnsureHeadAnchor();
 
         if (groundCheck != null)
             _baseGroundCheckLocalPos = groundCheck.localPosition;
+    }
+
+    public Transform HeadAnchor => _headAnchor;
+
+    void CacheReferenceHeadTopLocalY()
+    {
+        if (_sr != null && _sr.sprite != null)
+            _referenceHeadTopLocalY = _sr.sprite.bounds.max.y;
+        else
+            _referenceHeadTopLocalY = _baseColliderOffset.y + _baseColliderSize.y * 0.5f;
+    }
+
+    void EnsureHeadAnchor()
+    {
+        if (_headAnchor != null)
+            return;
+
+        var anchorGo = new GameObject("HeadAnchor");
+        _headAnchor = anchorGo.transform;
+        _headAnchor.SetParent(transform, false);
+        _headAnchor.localPosition = new Vector3(0f, _referenceHeadTopLocalY, 0f);
     }
 
     public void ApplyBaseScale(Vector3 scale)
     {
         _baseScale = scale;
         transform.localScale = scale;
+        EnsureHeadAnchor();
+        if (_headAnchor != null)
+            _headAnchor.localPosition = new Vector3(0f, _referenceHeadTopLocalY, 0f);
     }
 
     void LateUpdate()
@@ -78,6 +106,15 @@ public sealed class PlayerController2D : MonoBehaviour
             return;
 
         StabilizeSpriteScale();
+        UpdateHeadAnchor();
+    }
+
+    void UpdateHeadAnchor()
+    {
+        if (_headAnchor == null)
+            return;
+
+        _headAnchor.localPosition = new Vector3(0f, _referenceHeadTopLocalY, 0f);
     }
 
     void StabilizeSpriteScale()
@@ -203,7 +240,6 @@ public sealed class PlayerController2D : MonoBehaviour
     void UpdateCloudCollisionIgnores()
     {
         var risingIgnore = _rb.linearVelocity.y > riseIgnoreVelocity && !IsGrounded();
-        var anyDropThrough = _dropThroughIgnores.Count > 0;
 
         foreach (var cloudCol in CloudPlatformCollider.AllColliders)
         {
@@ -214,7 +250,6 @@ public sealed class PlayerController2D : MonoBehaviour
             Physics2D.IgnoreCollision(_col, cloudCol, ignore);
         }
 
-        _ignoringCloudCollisions = risingIgnore || anyDropThrough;
     }
 
     static float ReadHorizontal()

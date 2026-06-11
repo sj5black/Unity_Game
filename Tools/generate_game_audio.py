@@ -132,6 +132,30 @@ def generate_footstep():
     write_wav("sfx_footstep.wav", samples)
 
 
+def generate_health_pickup():
+    # Ascending rainbow chime for HP recovery.
+    notes = [
+        (523.25, 0.1), (659.25, 0.1), (783.99, 0.1), (1046.50, 0.18),
+    ]
+    lead = []
+    for freq, dur in notes:
+        lead += tone(freq, dur, amp=0.3)
+
+    shimmer = []
+    n = int(SAMPLE_RATE * 0.42)
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        e = (1.0 - t / 0.42) ** 1.4
+        shimmer.append(
+            sine(1567.98, t, 0.08) * e
+            + sine(2093.00, t, 0.05) * e
+            + sine(t * 6200, t, 0.03) * e
+        )
+
+    track = mix(lead, shimmer)
+    write_wav("sfx_health_pickup.wav", track)
+
+
 def generate_victory():
     notes = [
         (523.25, 0.18), (659.25, 0.18), (783.99, 0.18), (1046.50, 0.42),
@@ -155,5 +179,6 @@ if __name__ == "__main__":
     generate_jump()
     generate_land()
     generate_footstep()
+    generate_health_pickup()
     generate_victory()
     print("Done.")

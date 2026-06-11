@@ -11,6 +11,7 @@ public sealed class GameAudioController : MonoBehaviour
     [SerializeField] AudioClip jumpSfx;
     [SerializeField] AudioClip landSfx;
     [SerializeField] AudioClip footstepSfx;
+    [SerializeField] AudioClip healthPickupSfx;
     [SerializeField] float bgmVolume = 0.42f;
     [SerializeField] float sfxVolume = 0.75f;
     [SerializeField] float victoryVolume = 0.85f;
@@ -59,6 +60,7 @@ public sealed class GameAudioController : MonoBehaviour
         if (jumpSfx == null) jumpSfx = Resources.Load<AudioClip>(ResourceRoot + "sfx_jump");
         if (landSfx == null) landSfx = Resources.Load<AudioClip>(ResourceRoot + "sfx_land");
         if (footstepSfx == null) footstepSfx = Resources.Load<AudioClip>(ResourceRoot + "sfx_footstep");
+        if (healthPickupSfx == null) healthPickupSfx = Resources.Load<AudioClip>(ResourceRoot + "sfx_health_pickup");
     }
 
     void CreateSources()
@@ -104,6 +106,11 @@ public sealed class GameAudioController : MonoBehaviour
     public void PlayLand()
     {
         PlaySfx(landSfx, 1f);
+    }
+
+    public void PlayHealthPickup()
+    {
+        PlaySfx(healthPickupSfx, Random.Range(0.98f, 1.04f), 0.9f);
     }
 
     public void UpdateMovementSfx(float horizontalSpeed, bool grounded)
